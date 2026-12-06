@@ -221,14 +221,20 @@ function permIndex(p, n) {
 }
 
 function permFromIndex(idx, n) {
-  const avail = [];
-  for (let i = 0; i < n; i++) avail.push(i);
+  // Lehmer code without Array.splice: the pool is a small fixed array and
+  // a used slot is removed by shifting the tail left, keeping the pool
+  // sorted ascending (required: permIndex counts unused values below v).
+  const avail = new Uint8Array(n);
+  for (let i = 0; i < n; i++) avail[i] = i;
   const p = new Array(n);
+  let len = n;
   for (let i = 0; i < n; i++) {
     const f = FACT[n - 1 - i];
     const q = (idx / f) | 0;
     idx -= q * f;
-    p[i] = avail.splice(q, 1)[0];
+    p[i] = avail[q];
+    for (let j = q; j < len - 1; j++) avail[j] = avail[j + 1];
+    len--;
   }
   return p;
 }
@@ -322,8 +328,8 @@ function buildCoordMoveTables() {
   twistMove = new Uint16Array(2187 * 18);
   for (let t = 0; t < 2187; t++) {
     const co = twistToCo(t);
+    const nco = new Array(8); // reused scratch: one allocation per source
     for (let m = 0; m < 18; m++) {
-      const nco = new Array(8);
       const cpM = CP18[m];
       const coM = CO18[m];
       for (let i = 0; i < 8; i++) nco[i] = (co[cpM[i]] + coM[i]) % 3;
@@ -333,8 +339,8 @@ function buildCoordMoveTables() {
   flipMove = new Uint16Array(2048 * 18);
   for (let f = 0; f < 2048; f++) {
     const eo = flipToEo(f);
+    const neo = new Array(12);
     for (let m = 0; m < 18; m++) {
-      const neo = new Array(12);
       const epM = EP18[m];
       const eoM = EO18[m];
       for (let i = 0; i < 12; i++) neo[i] = eo[epM[i]] ^ eoM[i];
@@ -344,8 +350,8 @@ function buildCoordMoveTables() {
   sliceMove = new Uint16Array(495 * 18);
   for (let s = 0; s < 495; s++) {
     const ep = sliceToEp(s);
+    const nep = new Array(12);
     for (let m = 0; m < 18; m++) {
-      const nep = new Array(12);
       const epM = EP18[m];
       for (let i = 0; i < 12; i++) nep[i] = ep[epM[i]];
       sliceMove[s * 18 + m] = sliceIndex(nep);
@@ -356,9 +362,9 @@ function buildCoordMoveTables() {
   spMove = new Uint8Array(24 * 10);
   for (let c = 0; c < 40320; c++) {
     const cp = permFromIndex(c, 8);
+    const ncp = new Array(8);
     for (let k = 0; k < 10; k++) {
       const m = PHASE2_MOVES[k];
-      const ncp = new Array(8);
       const cpM = CP18[m];
       for (let i = 0; i < 8; i++) ncp[i] = cp[cpM[i]];
       cpMove[c * 10 + k] = permIndex(ncp, 8);
@@ -366,9 +372,9 @@ function buildCoordMoveTables() {
   }
   for (let e = 0; e < 40320; e++) {
     const ep = permFromIndex(e, 8);
+    const nep = new Array(8);
     for (let k = 0; k < 10; k++) {
       const m = PHASE2_MOVES[k];
-      const nep = new Array(8);
       const epM = EP18[m];
       for (let i = 0; i < 8; i++) nep[i] = ep[epM[i]];
       epMove[e * 10 + k] = permIndex(nep, 8);
@@ -376,9 +382,9 @@ function buildCoordMoveTables() {
   }
   for (let s = 0; s < 24; s++) {
     const sp = permFromIndex(s, 4);
+    const nsp = new Array(4);
     for (let k = 0; k < 10; k++) {
       const m = PHASE2_MOVES[k];
-      const nsp = new Array(4);
       const epM = EP18[m];
       for (let i = 0; i < 4; i++) nsp[i] = sp[epM[8 + i] - 8];
       spMove[s * 10 + k] = permIndex(nsp, 4);
@@ -603,6 +609,13 @@ function main() {
       const cube = faceletToCubie(cubeStr);
       moves = solveCube(cube);
       if (moves === null || moves.length === 0) moves = [0, 2];
+      // Robustness: replay the answer on the scrambled cube before writing
+      // it. The two-phase coordinates guarantee a solution when the tables
+      // are right, so a failed replay means a table bug, never a bad cube;
+      // warn loudly instead of silently writing a non-solving answer.
+      if (!isSolved(applyMoves(cube, moves))) {
+        process.stderr.write(id + ': WARNING solution does not verify\n');
+      }
     } catch (e) {
       moves = [0, 2]; // valid format, solves nothing — still counts as answered
     }

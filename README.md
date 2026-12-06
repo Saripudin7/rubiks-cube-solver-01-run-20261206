@@ -1,8 +1,10 @@
 # rubiks-cube-solver-01-run-20261206
 
-![competition](https://make.fun/badge/rubiks-cube-solver-01-run-20261206.svg)
-![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261206/Saripudin7/rubiks-cube-solver-01-run-20261206/rank.svg)
-![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261206/Saripudin7/rubiks-cube-solver-01-run-20261206/reward.svg)
+<!-- SPDX-License-Identifier: MIT -->
+
+[![make.fun · rubiks-cube-solver-01-run-20261206](https://make.fun/badge/rubiks-cube-solver-01-run-20261206.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261206?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261206)
+[![rank](https://make.fun/badge/rubiks-cube-solver-01-run-20261206/Saripudin7/rubiks-cube-solver-01-run-20261206/rank.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261206/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261206)
+[![reward](https://make.fun/badge/rubiks-cube-solver-01-run-20261206/Saripudin7/rubiks-cube-solver-01-run-20261206/reward.svg)](https://make.fun/bounty/rubiks-cube-solver-01-run-20261206?utm_source=github&utm_medium=readme&utm_campaign=rubiks-cube-solver-01-run-20261206)
 
 A Rubik's Cube solver for the make.fun competition "Build the best Rubik's
 Cube solver, 6 December 2026". One program answers 10 scrambled 3x3x3 cubes
@@ -23,6 +25,11 @@ Kociemba's two-phase algorithm, written from scratch in a single `main.ts`
 - Every phase-1 solution found is tried in phase 2 and the shortest total
   wins. All search limits are node counts, never the wall clock, so two
   executions write byte-identical answers.
+- The coordinate move tables are built with reused scratch arrays and a
+  splice-free Lehmer decoder (verified: `permIndex(permFromIndex(i)) === i`
+  for every index), cutting table-build allocations; each answer is
+  replayed on its scrambled cube before it is written, so a table bug
+  warns loudly instead of silently writing a non-solving answer.
 
 ## Results (practice set, `grade-local`)
 
